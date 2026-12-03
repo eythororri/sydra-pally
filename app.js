@@ -38,6 +38,9 @@ let curDay=null,tipDay=null,aSel=null,pending=false,authMode='in';
 const LEAD=3600000; /* tipp lokast og birtast 1 klst fyrir lotu */
 const lockAt=s=>s.at-LEAD;
 const locked=s=>Date.now()>=lockAt(s);
+const opensAt=s=>s.opens_at?new Date(s.opens_at).getTime():0;
+const notOpen=s=>!locked(s)&&Date.now()<opensAt(s);
+const fmtAt=ms=>{const dt=new Date(ms);const d=`${dt.getUTCFullYear()}-${pad(dt.getUTCMonth()+1)}-${pad(dt.getUTCDate())}`;return`${dayLabel(d).toLowerCase()} kl. ${pad(dt.getUTCHours())}:${pad(dt.getUTCMinutes())}`};
 const longLock=()=>SES.length?Date.now()>=lockAt(SES[0]):false;
 const ready=m=>!!(m.player_a&&m.player_b);
 const nick=id=>PROF[id]||'Þátttakandi';
@@ -85,6 +88,7 @@ function rBoard(){
 <li><b>Réttur sigurvegari:</b> 1 stig · <b>rétt úrslit í settum</b> líka: +2 aukastig (3 alls)</li>
 <li><b>180 í lotu:</b> sá sem er næst réttri tölu fær 3 stig, næsti á eftir 1 stig (jafnir deila sæti)</li>
 <li><b>Langtímaspár</b> (loka 11. des. kl. 18:00): heimsmeistari 10 · hinn úrslitaleikmaðurinn 5 · næst heildarfjölda 180 á mótinu 5 · níu pílu leikur já/nei 3</li>
+<li>Hver dagur <b>opnar fyrir tipp 24 klst fyrir fyrsta leik dagsins</b> (föstudagurinn 11. des. er opinn strax).</li>
 <li>Tipp fyrir hverja lotu lokast <b>klukkustund áður en hún hefst</b> – þá birtast tipp allra.</li>
 <li>Jafnir að stigum raðast eftir fjölda nákvæmra úrslita.</li></ul></details></div>`}
 
@@ -126,16 +130,16 @@ const longDone=()=>{const L=mine.long;return!!(L.champion&&L.runner_up&&isNum(L.
 function dayDone(d){const ss=SES.filter(s=>s.d===d),ms=ss.flatMap(s=>s.ms.filter(ready));if(!ms.length)return false;return ms.every(m=>{const p=mine.m[m.id];return p&&p.pick&&p.score})&&ss.every(s=>isNum(mine.c[s.id]))}
 function chips(days){const today=ymd(new Date());
  return`<button class="dc ${tipDay==='long'?'on':''} ${longDone()?'ok':''}" data-act="tday" data-d="long">Langtímaspá${longDone()?' ✓':''}</button>`+
- days.map(d=>{const past=SES.filter(s=>s.d===d).every(locked),ok=dayDone(d);return`<button class="dc ${tipDay===d?'on':''} ${ok?'ok':''} ${past?'past':''}" data-act="tday" data-d="${d}">${shortDay(d)}${d===today?' · í dag':''}${ok?' ✓':''}</button>`}).join('')}
+ days.map(d=>{const ds=SES.filter(s=>s.d===d),past=ds.every(locked),soon=ds.every(notOpen),ok=dayDone(d);return`<button class="dc ${tipDay===d?'on':''} ${ok?'ok':''} ${past||soon?'past':''}" data-act="tday" data-d="${d}">${soon?'🔒 ':''}${shortDay(d)}${d===today?' · í dag':''}${ok?' ✓':''}</button>`}).join('')}
 function rTip(){
  let h=banner();if(!me)return h+rAuth();
  if(!loaded)return h+'<p class="mut">Hleð tippinu þínu…</p>';
  const days=[...new Set(SES.map(s=>s.d))],ll=longLock();
- if(!tipDay||(tipDay!=='long'&&!days.includes(tipDay))){const od=SES.find(s=>!locked(s)&&s.ms.some(ready));tipDay=!ll&&!longDone()?'long':od?od.d:days.find(d=>d>=ymd(new Date()))||days[days.length-1]}
- h+=`<div class="card"><h2>Tippið þitt 🍆</h2><label class="f" for="nick">Nafnið þitt á stigatöflunni</label><input type="text" id="nick" data-act="nick" maxlength="30" value="${esc(nick(me))}"><p class="sm mut" style="margin:6px 0 0">Byrjaðu á langtímaspánni og tippaðu svo einn dag í einu. Allt vistast sjálfkrafa. Tippin lokast og verða sýnileg öllum klukkustund áður en hver lota hefst.</p></div>`;
+ if(!tipDay||(tipDay!=='long'&&!days.includes(tipDay))){const od=SES.find(s=>!locked(s)&&!notOpen(s)&&s.ms.some(ready));tipDay=!ll&&!longDone()?'long':od?od.d:days.find(d=>d>=ymd(new Date()))||days[days.length-1]}
+ h+=`<div class="card"><h2>Tippið þitt 🍆</h2><label class="f" for="nick">Nafnið þitt á stigatöflunni</label><input type="text" id="nick" data-act="nick" maxlength="30" value="${esc(nick(me))}"><p class="sm mut" style="margin:6px 0 0">Byrjaðu á langtímaspánni og tippaðu svo einn dag í einu. Hver dagur opnar 24 klst fyrir fyrsta leik og tippin lokast og verða sýnileg öllum klukkustund fyrir hverja lotu. Allt vistast sjálfkrafa.</p></div>`;
  h+=`<nav class="dchips" id="tchips" aria-label="Veldu dag">${chips(days)}</nav>`;
  if(tipDay!=='long'){const ss=SES.filter(s=>s.d===tipDay),nx=days[days.indexOf(tipDay)+1];
-  h+=`<h2 style="margin:4px 0 12px">${esc(dayLabel(tipDay))}</h2>`+ss.map(tipSession).join('');
+  h+=`<h2 style="margin:4px 0 12px">${esc(dayLabel(tipDay))}</h2>`;const fo=ss.find(notOpen);if(fo&&ss.every(notOpen))h+=`<div class="msg">🔒 Opnar fyrir tipp <b>${esc(fmtAt(opensAt(fo)))}</b> – 24 klst fyrir fyrsta leik dagsins.</div>`;h+=ss.map(tipSession).join('');
   if(nx)h+=`<button class="btn pri" data-act="tday" data-d="${nx}" style="width:100%">Næsti dagur: ${esc(dayLabel(nx))} ›</button>`;return h}
  const L=mine.long,dis=ll?'disabled':'';
  const opts=v=>`<option value="">Veldu leikmann…</option>`+PLAYERS.map(p=>`<option ${v===p?'selected':''}>${esc(p)}</option>`).join('');
@@ -153,16 +157,16 @@ function longMoli(){const note=String(TR.long_note||'').trim();
 <div class="moli"><b>Níu pílu leikir</b><br>2022: 3 (met) · 2024: 0 · 2025: 2 · 2026: 0. Í fyrra gaf Sky Bet 4/1 á að Littler næði níu pílu leik og Paddy Power 100/30 á þrjá eða fleiri á mótinu.</div>
 ${note?`<div class="moli"><b>Frá umsjónarmanni</b><br>${esc(note)}</div>`:''}</div>`}
 function tipSession(s){
- const lk=locked(s);let h=`<section class="card ses" data-sid="${s.id}"><header><span class="t">kl. ${s.t}</span><span class="tag">${[...new Set(s.ms.map(m=>m.round))].map(r=>RN[r]).join(' + ')}</span><span class="tag ${lk?'lk':''}">${lk?'Lokað':'lokar eftir '+left(lockAt(s)-Date.now())}</span></header>`;
+ const lk=locked(s),no=notOpen(s);let h=`<section class="card ses" data-sid="${s.id}"><header><span class="t">kl. ${s.t}</span><span class="tag">${[...new Set(s.ms.map(m=>m.round))].map(r=>RN[r]).join(' + ')}</span><span class="tag ${lk||no?'lk':''}">${lk?'Lokað':no?'Opnar '+esc(fmtAt(opensAt(s))):'lokar eftir '+left(lockAt(s)-Date.now())}</span></header>`;
  for(const m of s.ms){if(!ready(m)){h+=`<div class="tm mut sm" style="grid-template-columns:1fr">${RN[m.round]} – leikur kemur í ljós</div>`;continue}
   const p=mine.m[m.id]||{};let pts='';
   if(lk&&m.winner){const n=p.pick===m.winner?(m.score&&p.score===m.score?3:1):0;pts=`<span class="pts">+${n}</span>`}
   const cls=side=>(p.pick===side?'on':'')+(lk&&m.winner===side?' good':'');
-  const btn=(side,name)=>`<button class="pk ${cls(side)}" data-act="pick" data-w="${side}" ${lk?'disabled':''}>${esc(name)}${SEED[name]?`<small>(${SEED[name]})</small>`:''}</button>`;
-  h+=`<div class="tm" data-mid="${m.id}">${btn('a',m.player_a)}<span class="vs">v</span>${btn('b',m.player_b)}${lk?`<span class="sm">${p.score?'Þú: '+esc(dash(p.score)):'–'} ${m.winner?'· Rétt: '+esc(dash(m.score)):''} ${pts}</span>`:scoreSel(m,p.score,!p.pick,'score')}</div>`}
+  const btn=(side,name)=>`<button class="pk ${cls(side)}" data-act="pick" data-w="${side}" ${lk||no?'disabled':''}>${esc(name)}${SEED[name]?`<small>(${SEED[name]})</small>`:''}</button>`;
+  h+=`<div class="tm" data-mid="${m.id}">${btn('a',m.player_a)}<span class="vs">v</span>${btn('b',m.player_b)}${lk?`<span class="sm">${p.score?'Þú: '+esc(dash(p.score)):'–'} ${m.winner?'· Rétt: '+esc(dash(m.score)):''} ${pts}</span>`:scoreSel(m,p.score,!p.pick||no,'score')}</div>`}
  const g=mine.c[s.id];
  let c180pts='';if(lk&&isNum(s.total_180)&&isNum(g)){const ds=[...new Set(T180.filter(x=>x.session_id===s.id).map(x=>Math.abs(x.guess-s.total_180)))].sort((a,b)=>a-b);const k=ds.indexOf(Math.abs(g-s.total_180));c180pts=`<span class="pts">+${k===0?3:k===1?1:0}</span>`}
- h+=`<div class="row180"><label for="c${s.id}"><b>Hversu mörg 180 í lotunni?</b></label>`+(lk?`<span>Þú: ${isNum(g)?g:'–'}${isNum(s.total_180)?` · Rétt: <b>${s.total_180}</b> ${c180pts}`:''}</span>`:`<input id="c${s.id}" type="number" inputmode="numeric" min="0" max="500" data-act="c180" value="${isNum(g)?g:''}" placeholder="t.d. 28"><span class="sm mut">${s.ms.filter(ready).length} leikir · u.þ.b. 7–9 í leik á síðustu mótum</span>`)+`</div>`;
+ h+=`<div class="row180"><label for="c${s.id}"><b>Hversu mörg 180 í lotunni?</b></label>`+(lk?`<span>Þú: ${isNum(g)?g:'–'}${isNum(s.total_180)?` · Rétt: <b>${s.total_180}</b> ${c180pts}`:''}</span>`:`<input id="c${s.id}" type="number" inputmode="numeric" min="0" max="500" data-act="c180" value="${isNum(g)?g:''}" placeholder="t.d. 28" ${no?'disabled':''}><span class="sm mut">${s.ms.filter(ready).length} leikir · u.þ.b. 7–9 í leik á síðustu mótum</span>`)+`</div>`;
  return h+`</section>`}
 
 function rAdmin(){
@@ -193,7 +197,7 @@ function soft(){const a=document.activeElement;if($('#main').contains(a)&&/INPUT
 let stT=null;const timers={};
 function status(t,err){const s=$('#status');s.textContent=t;s.className='status show'+(err?' err':'');clearTimeout(stT);stT=setTimeout(()=>s.className='status',err?4000:1800)}
 function save(key,fn){status('Vista…');clearTimeout(timers[key]);timers[key]=setTimeout(async()=>{const {error}=await fn();
- if(error){const lockErr=error.code==='42501'||/row-level security/i.test(error.message||'');status(lockErr?'Lokað – lotan er hafin og tippið vistaðist ekki':'Vistun mistókst – reyndu aftur',true);if(lockErr)load()}
+ if(error){const lockErr=error.code==='42501'||/row-level security/i.test(error.message||'');status(lockErr?'Ekki opið fyrir tipp á þetta núna – tippið vistaðist ekki':'Vistun mistókst – reyndu aftur',true);if(lockErr)load()}
  else{status('Vistað ✓');const tc=$('#tchips');if(tc)tc.innerHTML=chips([...new Set(SES.map(s=>s.d))])}},500)}
 const sesOf=el=>SES.find(s=>s.id===el.closest('[data-sid]')?.dataset.sid);
 function saveMatch(mid){const p=mine.m[mid];save('m'+mid,()=>sb.from('tips_match').upsert({user_id:me,match_id:mid,pick:p.pick,score:p.score||null}))}
@@ -204,7 +208,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  if(a==='amode'){authMode=authMode==='in'?'up':'in';render();return}
  if(a==='day'&&b.dataset.d){curDay=b.dataset.d;render();return}
  if(a==='tday'){tipDay=b.dataset.d;render();$('#tchips')?.scrollIntoView({block:'start',behavior:'smooth'});return}
- if(a==='pick'){const s=sesOf(b);if(!s||locked(s))return render();const mid=b.closest('[data-mid]').dataset.mid;mine.m[mid]={...(mine.m[mid]||{}),pick:b.dataset.w};
+ if(a==='pick'){const s=sesOf(b);if(!s||locked(s)||notOpen(s))return render();const mid=b.closest('[data-mid]').dataset.mid;mine.m[mid]={...(mine.m[mid]||{}),pick:b.dataset.w};
   const row=b.closest('.tm');row.querySelectorAll('.pk').forEach(x=>x.classList.toggle('on',x===b));const sel=row.querySelector('select');if(sel)sel.disabled=false;saveMatch(mid);return}
  if(a==='asave')return adminSave(b)});
 async function adminSave(b){b.disabled=true;b.textContent='Vista…';const s=SES.find(x=>x.id===aSel);const ops=[];
@@ -215,8 +219,8 @@ async function adminSave(b){b.disabled=true;b.textContent='Vista…';const s=SES
  if(err){status('Vistun mistókst: '+err.error.message,true);b.disabled=false;b.textContent='Vista úrslit'}else{status('Úrslit vistuð ✓');await load();render()}}
 function onField(e){const el=e.target,a=el.dataset.act;if(!a||!me)return;
  if(a==='nick'){const v=el.value.trim().slice(0,30);if(!v)return;PROF[me]=v;save('nick',()=>sb.from('profiles').update({nick:v}).eq('id',me));topbar()}
- else if(a==='score'){const s=sesOf(el);if(!s||locked(s))return;const mid=el.closest('[data-mid]').dataset.mid;if(!mine.m[mid]?.pick)return;mine.m[mid].score=el.value;saveMatch(mid)}
- else if(a==='c180'){const s=sesOf(el);if(!s||locked(s))return;const n=parseInt(el.value,10);
+ else if(a==='score'){const s=sesOf(el);if(!s||locked(s)||notOpen(s))return;const mid=el.closest('[data-mid]').dataset.mid;if(!mine.m[mid]?.pick)return;mine.m[mid].score=el.value;saveMatch(mid)}
+ else if(a==='c180'){const s=sesOf(el);if(!s||locked(s)||notOpen(s))return;const n=parseInt(el.value,10);
   if(isNum(n)&&n>=0&&n<=500){mine.c[s.id]=n;save('c'+s.id,()=>sb.from('tips_180').upsert({user_id:me,session_id:s.id,guess:n}))}
   else{delete mine.c[s.id];save('c'+s.id,()=>sb.from('tips_180').delete().eq('user_id',me).eq('session_id',s.id))}}
  else if(a==='long'){if(longLock())return;const k=el.dataset.k;let v=el.value;
@@ -233,7 +237,7 @@ M.addEventListener('submit',async e=>{if(e.target.id!=='authf')return;e.preventD
  else r=await sb.auth.signInWithPassword({email,password});
  if(r.error){const m=r.error.message||'';err.textContent=/Invalid login/i.test(m)?'Rangt netfang eða lykilorð.':/already registered/i.test(m)?'Þetta netfang er þegar með aðgang – skráðu þig inn.':/Password/i.test(m)?'Lykilorðið þarf að vera a.m.k. 6 stafir.':'Villa: '+m;btn.disabled=false}});
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});
-let lastLocked=-1;setInterval(()=>{countdown();const n=SES.filter(locked).length;if(n!==lastLocked){const changed=lastLocked>=0;lastLocked=n;if(changed)load()}},30000);
+let lastKey='';setInterval(()=>{countdown();const k=SES.filter(locked).length+'/'+SES.filter(notOpen).length;if(k!==lastKey){const changed=lastKey!=='';lastKey=k;if(changed)load()}},30000);
 setInterval(()=>{if(!document.hidden)load()},120000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 
