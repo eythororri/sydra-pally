@@ -34,7 +34,7 @@ const dash=s=>String(s||'').replace('-','–');
 let sb=null,me=null,isAdmin=false,loaded=false,loadErr='';
 let SES=[],MBY={},TR={},PROF={},LB=[],TM=[],T180=[],TL=[];
 let mine={m:{},c:{},long:{}},mineFor=null;
-let curDay=null,tipDay=null,aSel=null,pending=false,authMode='in';
+let curDay=null,tipDay=null,aSel=null,pending=false,authMode='in',brQ=null;
 const LEAD=3600000; /* tipp lokast og birtast 1 klst fyrir lotu */
 const lockAt=s=>s.at-LEAD;
 const locked=s=>Date.now()>=lockAt(s);
@@ -69,7 +69,7 @@ async function load(){
  soft()}
 
 /* ---------- views ---------- */
-const VIEWS=[['stigatafla','Stigatafla'],['leikir','Leikir dagsins'],['tippid','Tippið'],['stjorn','Stjórn']];
+const VIEWS=[['stigatafla','Stigatafla'],['leikir','Leikir dagsins'],['tippid','Tippið'],['taflan','Taflan'],['stjorn','Stjórn']];
 const view=()=>{const h=location.hash.slice(1);return VIEWS.some(v=>v[0]===h)&&(h!=='stjorn'||isAdmin)?h:'stigatafla'};
 function tabs(){const v=view();$('#tabs').innerHTML=VIEWS.filter(x=>x[0]!=='stjorn'||isAdmin).map(([k,l])=>`<a href="#${k}" class="${k===v?'on':''}">${l}</a>`).join('')}
 function topbar(){$('#who').innerHTML=me?`Skráð(ur) inn sem <b>${esc(nick(me))}</b> · <button class="lnk" data-act="out">Skrá út</button>`:`<a href="#tippid">Skrá inn / búa til aðgang</a>`}
@@ -169,6 +169,33 @@ function tipSession(s){
  h+=`<div class="row180"><label for="c${s.id}"><b>Hversu mörg 180 í lotunni?</b></label>`+(lk?`<span>Þú: ${isNum(g)?g:'–'}${isNum(s.total_180)?` · Rétt: <b>${s.total_180}</b> ${c180pts}`:''}</span>`:`<input id="c${s.id}" type="number" inputmode="numeric" min="0" max="500" data-act="c180" value="${isNum(g)?g:''}" placeholder="t.d. 28" ${no?'disabled':''}><span class="sm mut">${s.ms.filter(ready).length} leikir · u.þ.b. 7–9 í leik á síðustu mótum</span>`)+`</div>`;
  return h+`</section>`}
 
+/* ---------- taflan (bracket) ---------- */
+const BRN={1:'1. umferð',2:'2. umferð',3:'3. umferð',4:'4. umferð',5:'8 manna',6:'Undanúrslit',7:'Úrslit'};
+function buildBracket(){
+ const all=SES.flatMap(s=>s.ms),r1=all.filter(m=>m.round===1&&m.bracket_pos).sort((a,b)=>a.bracket_pos-b.bracket_pos);
+ if(r1.length!==64)return null;
+ const key=(r,a,b)=>r+'|'+[a,b].sort().join('|'),later={};all.filter(m=>m.round>1&&ready(m)).forEach(m=>later[key(m.round,m.player_a,m.player_b)]=m);
+ const win=n=>n&&n.m&&n.m.winner?(n.m.winner==='a'?n.m.player_a:n.m.player_b):null;
+ const R={1:r1.map(m=>({a:m.player_a,b:m.player_b,m}))};
+ for(let r=2;r<=7;r++){R[r]=[];const prev=R[r-1];for(let i=0;i<prev.length/2;i++){const a=win(prev[2*i]),b=win(prev[2*i+1]);const m=a&&b?later[key(r,a,b)]||null:null;
+   let A=a,B=b;if(m){A=m.player_a;B=m.player_b}R[r].push({a:A,b:B,m})}}
+ return R}
+function brBox(n){const m=n.m,w=m&&m.winner?(m.winner==='a'?n.a:n.b):null,[x,y]=String(m&&m.score||'').split('-');
+ const my=m&&mine.m[m.id]&&mine.m[m.id].pick?(mine.m[m.id].pick==='a'?m.player_a:m.player_b):null;
+ const row=p=>{if(!p)return`<div class="bp tbd"><span>–</span></div>`;const isW=w===p,sc=w?(isW?x:y):'';
+  return`<div class="bp ${w?isW?'w':'l':''}"><span>${esc(p)}${SEED[p]?` <small>(${SEED[p]})</small>`:''}${my===p?' <i title="Þitt tipp">🍆</i>':''}</span>${sc!==''&&sc!==undefined?`<b>${esc(sc)}</b>`:''}</div>`};
+ return`<div class="bx">${row(n.a)}${row(n.b)}</div>`}
+function rBracket(){
+ let h=banner();if(!loaded)return h+'<p class="mut">Hleð…</p>';
+ const R=buildBracket();if(!R)return h+'<div class="msg err">Taflan er ekki tilbúin í gagnagrunninum.</div>';
+ const top=q=>{const ps=R[1].slice(q*16,q*16+16).flatMap(n=>[n.a,n.b]);return ps.reduce((b,p)=>(SEED[p]||999)<(SEED[b]||999)?p:b,ps[0])};
+ if(brQ===null)brQ=0;
+ h+=`<div class="card"><h2>Taflan</h2><p class="mut sm" style="margin:0 0 10px">Öll leiðin að Sid Waddell bikarnum. Sigurvegarar færast áfram um leið og úrslit eru skráð. 🍆 merkir þitt tipp.</p>
+<nav class="dchips" aria-label="Veldu hluta töflunnar">${[0,1,2,3].map(q=>`<button class="dc ${brQ===q?'on':''}" data-act="brq" data-q="${q}">${q+1}. fjórðungur · ${esc(sname(top(q)))}</button>`).join('')}<button class="dc ${brQ===4?'on':''}" data-act="brq" data-q="4">🏆 Lokaúrslit</button></nav></div>`;
+ const cols=brQ<4?[1,2,3,4,5].map(r=>{const n=64>>(r-1)>>2;return[r,R[r].slice(brQ*n,brQ*n+n)]}):[[5,R[5]],[6,R[6]],[7,R[7]]];
+ if(brQ===4){const f=R[7][0],w=f.m&&f.m.winner?(f.m.winner==='a'?f.a:f.b):null;if(w)h+=`<div class="msg champ">🏆 Heimsmeistari: <b>${esc(w)}</b></div>`}
+ return h+`<div class="br">${cols.map(([r,ns])=>`<div class="bc"><h4>${BRN[r]}</h4><div class="bcol">${ns.map(brBox).join('')}</div></div>`).join('')}</div>`}
+
 function rAdmin(){
  if(!isAdmin)return'<p>Aðeins fyrir umsjónarmann.</p>';
  if(!SES.length)return'<p class="mut">Hleð…</p>';
@@ -189,7 +216,7 @@ function rAdmin(){
 <button class="btn pri" data-act="asave" style="width:100%">Vista úrslit</button>`;return h}
 
 function render(){pending=false;tabs();topbar();countdown();const v=view();
- $('#main').innerHTML=v==='leikir'?rDay():v==='tippid'?rTip():v==='stjorn'?rAdmin():rBoard();
+ $('#main').innerHTML=v==='leikir'?rDay():v==='tippid'?rTip():v==='taflan'?rBracket():v==='stjorn'?rAdmin():rBoard();
  const on=$('#tchips .dc.on');if(on){const c=on.parentElement;c.scrollLeft=on.offsetLeft-c.clientWidth/2+on.clientWidth/2}}
 function soft(){const a=document.activeElement;if($('#main').contains(a)&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)){pending=true;return}render()}
 
@@ -207,6 +234,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  if(a==='out'){await sb.auth.signOut();return}
  if(a==='amode'){authMode=authMode==='in'?'up':'in';render();return}
  if(a==='day'&&b.dataset.d){curDay=b.dataset.d;render();return}
+ if(a==='brq'){brQ=+b.dataset.q;render();return}
  if(a==='tday'){tipDay=b.dataset.d;render();$('#tchips')?.scrollIntoView({block:'start',behavior:'smooth'});return}
  if(a==='pick'){const s=sesOf(b);if(!s||locked(s)||notOpen(s))return render();const mid=b.closest('[data-mid]').dataset.mid;mine.m[mid]={...(mine.m[mid]||{}),pick:b.dataset.w};
   const row=b.closest('.tm');row.querySelectorAll('.pk').forEach(x=>x.classList.toggle('on',x===b));const sel=row.querySelector('select');if(sel)sel.disabled=false;saveMatch(mid);return}
