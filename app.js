@@ -35,8 +35,10 @@ let sb=null,me=null,isAdmin=false,loaded=false,loadErr='';
 let SES=[],MBY={},TR={},PROF={},LB=[],TM=[],T180=[],TL=[];
 let mine={m:{},c:{},long:{}},mineFor=null;
 let curDay=null,tipDay=null,aSel=null,pending=false,authMode='in';
-const locked=s=>Date.now()>=s.at;
-const longLock=()=>SES.length?Date.now()>=SES[0].at:false;
+const LEAD=3600000; /* tipp lokast og birtast 1 klst fyrir lotu */
+const lockAt=s=>s.at-LEAD;
+const locked=s=>Date.now()>=lockAt(s);
+const longLock=()=>SES.length?Date.now()>=lockAt(SES[0]):false;
 const ready=m=>!!(m.player_a&&m.player_b);
 const nick=id=>PROF[id]||'Þátttakandi';
 let SEED={},PLAYERS=[];
@@ -68,7 +70,7 @@ const VIEWS=[['stigatafla','Stigatafla'],['leikir','Leikir dagsins'],['tippid','
 const view=()=>{const h=location.hash.slice(1);return VIEWS.some(v=>v[0]===h)&&(h!=='stjorn'||isAdmin)?h:'stigatafla'};
 function tabs(){const v=view();$('#tabs').innerHTML=VIEWS.filter(x=>x[0]!=='stjorn'||isAdmin).map(([k,l])=>`<a href="#${k}" class="${k===v?'on':''}">${l}</a>`).join('')}
 function topbar(){$('#who').innerHTML=me?`Skráð(ur) inn sem <b>${esc(nick(me))}</b> · <button class="lnk" data-act="out">Skrá út</button>`:`<a href="#tippid">Skrá inn / búa til aðgang</a>`}
-function countdown(){const n=SES.find(s=>!locked(s));$('#cd').innerHTML=!SES.length?'Hleð dagskrá…':n?`<span>Næsta lota: ${esc(dayLabel(n.d))} kl. ${n.t}</span><span>Tippið lokar eftir <b>${left(n.at-Date.now())}</b></span>`:'<span>Mótinu er lokið – takk fyrir leikinn!</span>'}
+function countdown(){const n=SES.find(s=>!locked(s));$('#cd').innerHTML=!SES.length?'Hleð dagskrá…':n?`<span>Næsta lota: ${esc(dayLabel(n.d))} kl. ${n.t}</span><span>Tippið lokar eftir <b>${left(lockAt(n)-Date.now())}</b></span>`:'<span>Mótinu er lokið – takk fyrir leikinn!</span>'}
 const banner=()=>loadErr?`<div class="msg err">Næ ekki í gögnin: ${esc(loadErr)}</div>`:'';
 
 function rBoard(){
@@ -82,8 +84,8 @@ function rBoard(){
  return h+`</div><div class="card"><details><summary>Hvernig stig eru gefin</summary><ul class="rules">
 <li><b>Réttur sigurvegari:</b> 1 stig · <b>rétt úrslit í settum</b> líka: +2 aukastig (3 alls)</li>
 <li><b>180 í lotu:</b> sá sem er næst réttri tölu fær 3 stig, næsti á eftir 1 stig (jafnir deila sæti)</li>
-<li><b>Langtímaspár</b> (loka 11. des. kl. 19:00): heimsmeistari 10 · hinn úrslitaleikmaðurinn 5 · næst heildarfjölda 180 á mótinu 5 · níu pílu leikur já/nei 3</li>
-<li>Tipp fyrir hverja lotu lokast þegar hún hefst. Tipp annarra sjást ekki fyrr en þá.</li>
+<li><b>Langtímaspár</b> (loka 11. des. kl. 18:00): heimsmeistari 10 · hinn úrslitaleikmaðurinn 5 · næst heildarfjölda 180 á mótinu 5 · níu pílu leikur já/nei 3</li>
+<li>Tipp fyrir hverja lotu lokast <b>klukkustund áður en hún hefst</b> – þá birtast tipp allra.</li>
 <li>Jafnir að stigum raðast eftir fjölda nákvæmra úrslita.</li></ul></details></div>`}
 
 const playerLine=p=>{const s=SEED[p],a=AVG[p],b=[];if(s)b.push(`(${s})`);if(a)b.push('meðaltal '+fmt(a));return`${esc(p)}${b.length?`<small>${b.join(' · ')}</small>`:''}`};
@@ -97,7 +99,7 @@ function rDay(){
  if(!curDay||!days.includes(curDay))curDay=days.includes(today)?today:(days.find(d=>d>today)||days[days.length-1]);
  const di=days.indexOf(curDay);let h=banner()+`<div class="daynav"><button class="btn" data-act="day" data-d="${days[di-1]||''}" ${di?'':'disabled'} aria-label="Fyrri dagur">‹</button><h2>${esc(dayLabel(curDay))}${curDay===today?' · í dag':''}</h2><button class="btn" data-act="day" data-d="${days[di+1]||''}" ${di<days.length-1?'':'disabled'} aria-label="Næsti dagur">›</button></div>`;
  for(const s of SES.filter(x=>x.d===curDay)){const lk=locked(s);
-  h+=`<section class="card ses"><header><span class="t">kl. ${s.t}</span><span class="tag">${[...new Set(s.ms.map(m=>m.round))].map(r=>RN[r]).join(' + ')}</span><span class="tag ${lk?'lk':''}">${lk?'Tippið lokað':'Opið – lokar eftir '+left(s.at-Date.now())}</span></header>`;
+  h+=`<section class="card ses"><header><span class="t">kl. ${s.t}</span><span class="tag">${[...new Set(s.ms.map(m=>m.round))].map(r=>RN[r]).join(' + ')}</span><span class="tag ${lk?'lk':''}">${lk?'Tippið lokað':'Opið – lokar eftir '+left(lockAt(s)-Date.now())}</span></header>`;
   for(const m of s.ms){if(!ready(m)){h+=`<div class="mr"><div class="p mut">Kemur í ljós</div><div class="sc pend">${RN[m.round]}</div><div class="p b mut">Kemur í ljós</div></div>`;continue}
    const w=m.winner;
    h+=`<div class="mr"><div class="p ${w?w==='a'?'win':'lose':''}">${playerLine(m.player_a)}</div><div class="sc ${w?'':'pend'}">${w?scoreTxt(m,'a'):'v'}</div><div class="p b ${w?w==='b'?'win':'lose':''}">${playerLine(m.player_b)}</div>`;
@@ -130,14 +132,14 @@ function rTip(){
  if(!loaded)return h+'<p class="mut">Hleð tippinu þínu…</p>';
  const days=[...new Set(SES.map(s=>s.d))],ll=longLock();
  if(!tipDay||(tipDay!=='long'&&!days.includes(tipDay))){const od=SES.find(s=>!locked(s)&&s.ms.some(ready));tipDay=!ll&&!longDone()?'long':od?od.d:days.find(d=>d>=ymd(new Date()))||days[days.length-1]}
- h+=`<div class="card"><h2>Tippið þitt</h2><label class="f" for="nick">Nafnið þitt á stigatöflunni</label><input type="text" id="nick" data-act="nick" maxlength="30" value="${esc(nick(me))}"><p class="sm mut" style="margin:6px 0 0">Byrjaðu á langtímaspánni og tippaðu svo einn dag í einu. Allt vistast sjálfkrafa og aðrir sjá tippin þín ekki fyrr en lotan hefst.</p></div>`;
+ h+=`<div class="card"><h2>Tippið þitt 🍆</h2><label class="f" for="nick">Nafnið þitt á stigatöflunni</label><input type="text" id="nick" data-act="nick" maxlength="30" value="${esc(nick(me))}"><p class="sm mut" style="margin:6px 0 0">Byrjaðu á langtímaspánni og tippaðu svo einn dag í einu. Allt vistast sjálfkrafa. Tippin lokast og verða sýnileg öllum klukkustund áður en hver lota hefst.</p></div>`;
  h+=`<nav class="dchips" id="tchips" aria-label="Veldu dag">${chips(days)}</nav>`;
  if(tipDay!=='long'){const ss=SES.filter(s=>s.d===tipDay),nx=days[days.indexOf(tipDay)+1];
   h+=`<h2 style="margin:4px 0 12px">${esc(dayLabel(tipDay))}</h2>`+ss.map(tipSession).join('');
   if(nx)h+=`<button class="btn pri" data-act="tday" data-d="${nx}" style="width:100%">Næsti dagur: ${esc(dayLabel(nx))} ›</button>`;return h}
  const L=mine.long,dis=ll?'disabled':'';
  const opts=v=>`<option value="">Veldu leikmann…</option>`+PLAYERS.map(p=>`<option ${v===p?'selected':''}>${esc(p)}</option>`).join('');
- h+=`<div class="card"><h3>Skref 1 · Langtímaspár</h3><p class="sm mut" style="margin:2px 0 4px">${ll?'Lokað – fyrsti leikur er hafinn.':'Lokast 11. des. kl. 19:00 (eftir '+left(SES[0].at-Date.now())+').'}</p><div class="grid2">
+ h+=`<div class="card"><h3>Skref 1 · Langtímaspár</h3><p class="sm mut" style="margin:2px 0 4px">${ll?'Lokað – tipp allra eru nú sýnileg hér að neðan.':'Lokast 11. des. kl. 18:00 (eftir '+left(lockAt(SES[0])-Date.now())+').'}</p><div class="grid2">
 <div><label class="f">Heimsmeistari · 10 stig</label><select data-act="long" data-k="champion" ${dis}>${opts(L.champion)}</select></div>
 <div><label class="f">Hinn úrslitaleikmaðurinn · 5 stig</label><select data-act="long" data-k="runner_up" ${dis}>${opts(L.runner_up)}</select></div>
 <div><label class="f">Heildarfjöldi 180 á mótinu · 5 stig</label><input type="number" inputmode="numeric" min="0" max="5000" data-act="long" data-k="total_180" value="${isNum(L.total_180)?L.total_180:''}" ${dis} placeholder="t.d. 1100"></div>
@@ -151,7 +153,7 @@ function longMoli(){const note=String(TR.long_note||'').trim();
 <div class="moli"><b>Níu pílu leikir</b><br>2022: 3 (met) · 2024: 0 · 2025: 2 · 2026: 0. Í fyrra gaf Sky Bet 4/1 á að Littler næði níu pílu leik og Paddy Power 100/30 á þrjá eða fleiri á mótinu.</div>
 ${note?`<div class="moli"><b>Frá umsjónarmanni</b><br>${esc(note)}</div>`:''}</div>`}
 function tipSession(s){
- const lk=locked(s);let h=`<section class="card ses" data-sid="${s.id}"><header><span class="t">kl. ${s.t}</span><span class="tag">${[...new Set(s.ms.map(m=>m.round))].map(r=>RN[r]).join(' + ')}</span><span class="tag ${lk?'lk':''}">${lk?'Lokað':'lokar eftir '+left(s.at-Date.now())}</span></header>`;
+ const lk=locked(s);let h=`<section class="card ses" data-sid="${s.id}"><header><span class="t">kl. ${s.t}</span><span class="tag">${[...new Set(s.ms.map(m=>m.round))].map(r=>RN[r]).join(' + ')}</span><span class="tag ${lk?'lk':''}">${lk?'Lokað':'lokar eftir '+left(lockAt(s)-Date.now())}</span></header>`;
  for(const m of s.ms){if(!ready(m)){h+=`<div class="tm mut sm" style="grid-template-columns:1fr">${RN[m.round]} – leikur kemur í ljós</div>`;continue}
   const p=mine.m[m.id]||{};let pts='';
   if(lk&&m.winner){const n=p.pick===m.winner?(m.score&&p.score===m.score?3:1):0;pts=`<span class="pts">+${n}</span>`}
