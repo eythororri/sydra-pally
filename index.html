@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="is"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Syðra-Pally</title>
+<meta name="description" content="Tippleikur vinahópsins fyrir HM í pílu 2026/27">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: kráarkvöld á HM – hresst en skýrt, eins og stigatafla á skjá
+   IDEA: pílu-skortaflan við Ally Pally: nöfn, tölur, sett
+   PICTURE: pílukastskífa sem gægist inn í græna hausinn; stigataflan og tippið sjálft
+   COLOUR and TYPE: skífugrænt #0b5d3b, skífurautt #d8262e, sisal-ljóst; Barlow Condensed + Barlow
+   LAYOUT: haus með niðurtalningu og flipum, einn dálkur af spjöldum, max 860px
+*/
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f3,#0c110e);--card:light-dark(#fff,#151c18);--ink:light-dark(#111614,#eef2ee);--mut:light-dark(#5a655e,#9aa79f);--line:light-dark(#dde4de,#27312b);--g:#0b5d3b;--g2:light-dark(#e2f1e7,#13301f);--gi:light-dark(#0b5d3b,#7fd3a3);--r:#d8262e;--r2:light-dark(#fde7e7,#3a1517);--ri:light-dark(#b81e25,#ff8a8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.cn{font-family:'Barlow Condensed',Barlow,sans-serif}
+.top{background:var(--g);color:#fff;position:relative;overflow:hidden;padding:28px max(5vw,16px) 0}
+.top .in{max-width:860px;margin:0 auto;position:relative;z-index:1}
+.top h1{font-weight:800;font-size:clamp(36px,6.4vw,54px);line-height:1.02;margin:0;max-width:9.5em;text-wrap:balance}
+.top p{margin:6px 0 0;opacity:.85;max-width:30em}
+.board{position:absolute;right:-70px;top:-60px;width:330px;height:330px;z-index:0;filter:drop-shadow(0 10px 24px rgba(0,0,0,.35))}
+.cd{display:inline-flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-top:16px;background:rgba(0,0,0,.28);padding:8px 14px;border-radius:10px;font-size:15px}
+.cd b{font:700 20px 'Barlow Condensed';color:#ffd9da}
+nav.tabs{display:flex;gap:4px;margin-top:22px;overflow-x:auto;scrollbar-width:none}
+nav.tabs a{flex:none;color:#fff;text-decoration:none;font:700 19px 'Barlow Condensed';padding:11px 16px 10px;border-radius:12px 12px 0 0;opacity:.78;min-height:44px}
+nav.tabs a:hover{opacity:1}nav.tabs a.on{background:var(--bg);color:var(--ink);opacity:1}
+nav.tabs a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #f2c230;outline-offset:2px}
+main{max-width:860px;margin:0 auto;padding:22px max(4vw,14px) 64px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+h2{font-size:30px;line-height:1.05;margin:0 0 4px}h3{font-size:21px;margin:0}
+.mut{color:var(--mut)}.sm{font-size:14px}
+.msg{padding:14px 16px;border-radius:12px;background:var(--g2);margin-bottom:16px}.msg.err{background:var(--r2)}
+table{width:100%;border-collapse:collapse}
+.lb th{font:600 13px Barlow;color:var(--mut);text-align:left;padding:6px 6px;border-bottom:1px solid var(--line)}
+.lb td{padding:11px 6px;border-bottom:1px solid var(--line)}
+.lb .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lb .rk{font:800 24px 'Barlow Condensed';width:34px;color:var(--mut)}
+.lb tr.first .rk{color:var(--r)}.lb .tot{font:800 24px 'Barlow Condensed'}
+.lb tr.me td{background:var(--g2)}
+.lb .who{font-weight:600;overflow-wrap:anywhere}.lb .who small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.ses header{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-bottom:10px}
+.ses header .t{font:800 26px 'Barlow Condensed'}
+.tag{font-size:13px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--g2);color:var(--gi);white-space:nowrap}
+.tag.lk{background:var(--r2);color:var(--ri)}
+.mr{display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.mr .p{font-weight:600;line-height:1.2}.mr .p.b{text-align:right}
+.mr .p small{display:block;font-weight:400;color:var(--mut);font-size:13px;margin-top:2px}
+.mr .p.win{color:var(--gi)}.mr .p.lose{opacity:.55}
+.sc{text-align:center;font:800 22px 'Barlow Condensed';font-variant-numeric:tabular-nums;white-space:nowrap}
+.sc.pend{font:600 14px Barlow;color:var(--mut)}
+.chips{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.chips div{display:flex;flex-wrap:wrap;gap:4px}.chips div:last-child{justify-content:flex-end}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:1px 8px;white-space:nowrap}
+.moli{margin-top:12px;padding:10px 14px;border-left:4px solid var(--r);background:var(--bg);border-radius:0 10px 10px 0;font-size:15px}
+.moli b{font-family:'Barlow Condensed';font-size:17px}
+.c180{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;font-size:15px}
+.big{font:800 30px 'Barlow Condensed';color:var(--r)}
+.daynav{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.daynav h2{flex:1;text-align:center;margin:0;font-size:26px}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+.btn:disabled{opacity:.35;cursor:default}.btn.pri{background:var(--g);color:#fff;border-color:var(--g)}
+select,input[type=number],input[type=text],textarea{min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);width:100%}
+textarea{min-height:70px;resize:vertical}
+label.f{display:block;font-weight:600;font-size:15px;margin:12px 0 4px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 16px}
+.tm{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 92px;gap:6px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.pk{min-height:48px;padding:6px 10px;border-radius:10px;border:2px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;line-height:1.15;text-align:center;overflow-wrap:anywhere}
+.pk small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.pk.on{border-color:var(--g);background:var(--g);color:#fff}.pk.on small{color:#d6f0e0}
+.pk:disabled{cursor:default}.pk.good{border-color:var(--g)}.pk.bad{border-color:var(--r)}
+.vs{color:var(--mut);font-size:14px}
+.tm select{padding:8px 4px;font-size:15px}
+.pts{font:700 15px Barlow;color:var(--gi);white-space:nowrap}
+.row180{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}.row180 input{width:110px}
+.dchips{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:12px;scroll-margin-top:12px}
+.dc{flex:none;min-height:44px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;white-space:nowrap}
+.dc.ok{border-color:var(--g);color:var(--gi)}.dc.past{opacity:.6}.dc.on{background:var(--r);color:#fff;border-color:var(--r);opacity:1}
+.status{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:99px;font-weight:600;font-size:15px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
+.status.show{opacity:1}.status.err{background:var(--r);color:#fff}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+ul.rules{margin:6px 0 0;padding-left:20px}ul.rules li{margin:3px 0}
+.am{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.am .nm{grid-column:1/-1;font-weight:600}
+@media(max-width:600px){.board{width:190px;height:190px;right:-60px;top:-40px}.top h1{max-width:7.5em}
+ .tm{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.tm select{grid-column:1/-1}
+ .lb .hide{display:none}.ses header .t{font-size:22px}}
+@media(prefers-reduced-motion:no-preference){.board{animation:spin 1.2s cubic-bezier(.2,.8,.2,1) both}@keyframes spin{from{transform:rotate(-40deg);opacity:0}}}
+.lnk{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;min-height:0}
+.ub{position:absolute;right:0;top:-14px;font-size:14px;opacity:.9;text-align:right;color:#fff}.ub a{color:#fff}
+.err-t{color:var(--ri);font-weight:600;min-height:1.2em;margin:10px 0}
+.auth{max-width:460px;margin-inline:auto}
+@media(max-width:600px){.ub{position:static;margin-bottom:10px;text-align:left}.top p{padding-right:110px}}
+</style></head><body>
+</head><body>
+<header class="top">
+<svg class="board" id="board" viewBox="0 0 320 320" aria-hidden="true"></svg>
+<div class="in">
+<div class="ub" id="who"></div>
+<h1>Syðra-Pally</h1>
+<p>Paddy Power World Darts Championship · Ally Pally · 11. des. – 3. jan.</p>
+<div class="cd" id="cd">Hleð dagskrá…</div>
+<nav class="tabs" id="tabs"></nav>
+</div></header>
+<main id="main"><p class="mut">Hleð…</p></main>
+<div class="status" id="status" role="status" aria-live="polite"></div>
+<datalist id="pl"></datalist>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body></html>
